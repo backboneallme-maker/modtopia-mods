@@ -1,0 +1,12 @@
+# Text is stored and checked out with LF, on every platform. A shell script with
+# CRLF line endings does not run under sh, and the C sources are built by the
+# game's Zig, which reads LF either way - so LF everywhere is the safe default
+# and nobody's editor setting can change what the repository holds.
+* text=auto eol=lf
+
+# Never rewritten: these are build output or packages, and a byte changed in
+# them changes the sha256 the release notes publish.
+*.pkmod binary
+*.dll binary
+*.so binary
+*.zip binary

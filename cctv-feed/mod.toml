@@ -1,0 +1,55 @@
+id = "cctv_feed"
+name = "CCTV Feed"
+version = "0.1.0"
+authors = ["Gavin"]
+description = "Live security-camera views: press a key where a camera should be to save that shot, then press the feed key to watch it. The world keeps living in the shot - weather, villagers, the player - because it is the game's own camera, not a picture."
+license = "MIT"
+loader = ">=0.8.0 <1.0.0"
+game = ["2.0.1"]
+platforms = ["windows-x64"]
+affects = "visual"
+
+[[settings]]
+key = "feed_key"
+type = "key"
+default = "F7"
+label = "Open or close the camera feed"
+
+[[settings]]
+key = "next_key"
+type = "key"
+default = "F8"
+label = "Switch to the next camera"
+
+[[settings]]
+key = "place_key"
+type = "key"
+default = "F9"
+label = "Save the shot you are looking at as a camera"
+
+[[settings]]
+key = "delete_key"
+type = "key"
+default = "F10"
+label = "Delete the camera you are watching, or the last one saved when the feed is off"
+
+[[settings]]
+key = "cctv_look"
+type = "bool"
+default = true
+label = "Security-camera look while the feed is open (cold colour, HUD hidden)"
+
+[[settings]]
+key = "camera_dump"
+type = "bool"
+default = true
+label = "Log every camera seen in a frame, once a second (for finding the world camera; turn it off once it is known)"
+
+# One hook point, at the game function the community mappings name (see the
+# launcher's modtopia/mappings/2.0.1.toml): the player's camera object arrives in
+# x0, and the whole feed is built on it. Declaring it makes the launcher rebuild
+# the game once before the next start; changing only the code never does.
+[[hooks."2.0.1"]]
+name = "camera_update"
+target = "Camera::Update"
+kind = "observe"

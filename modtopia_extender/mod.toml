@@ -1,0 +1,18 @@
+id = "modtopia_extender"
+name = "Modtopia Extender"
+version = "0.1.0"
+authors = ["Gavin"]
+description = "Script-extender style library mod: one mod declares the hook points and lends the result to the rest. This build is the ABI and the handshake only - other mods attach to a versioned table of calls. The table has no entries yet and no game code is patched."
+license = "MIT"
+loader = ">=0.8.0 <1.0.0"
+game = ["2.0.1"]
+platforms = ["windows-x64"]
+affects = "gameplay"
+
+# No [[hooks."2.0.1"]] yet, on purpose: this build is the library and the
+# handshake only, so it starts without patching anything and without the
+# launcher rebuilding the game. The first real capability adds its hook point
+# here at the same time. Graphics will not be one of them: the NVN device and
+# command buffers belong to pkp_rt.dll, so rendering stays a host capability
+# (see ../render-camera-spike.md). The plausible guest-side entry is the item
+# use event.

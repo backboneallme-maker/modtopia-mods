@@ -1,0 +1,9 @@
+# The hub upload bundle: the .pkmod files belong on the release, not in the tree.
+submit/
+
+# Build output. Each mod's build.sh writes bin/, stage/ and dist/ beside its source.
+bin/
+stage/
+dist/
+*.pdb
+*.lib
