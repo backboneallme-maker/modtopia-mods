@@ -122,6 +122,7 @@ and the hub reads the file from there - so no built package is committed here.
 
 ## Licence
 
-MIT for both mods. The Modtopia SDK header is MIT by the Modtopia team; its licence is
-in each mod's `sdk/LICENSE-Modtopia.txt` and in the packages. No game files are
-included anywhere here.
+MIT for both mods and everything else in this repository: see [LICENSE](LICENSE). The
+Modtopia SDK header is MIT by the Modtopia team; its licence is in each mod's
+`sdk/LICENSE-Modtopia.txt` and in the packages. No game files are included anywhere
+here.
