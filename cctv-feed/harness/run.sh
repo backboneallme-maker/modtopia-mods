@@ -5,8 +5,13 @@
 #
 #   ./harness/run.sh
 #
-# Needs the Modtopia core sources (fetched once into the temp folder, or point
-# MODTOPIA_CORE at a checkout/release that has core/src and sdk/include).
+# Needs the Modtopia core sources: fetched once into the temp folder at the pinned
+# commit, or point MODTOPIA_CORE at a checkout that has core/src and sdk/include.
+# Two cores are pinned, both by commit:
+#   MT_CORE=host    (default) the core the game actually runs: Recompia 0.23.1
+#                   bundles Modtopia core 0.8.0 (API 0.7).
+#   MT_CORE=latest  the Modtopia repository as it stood on 2026-12-06 (API 0.11).
+# The loader floor allows both, so run both before shipping.
 # The game's mappings folder is used so the mapped name resolves for real. Point
 # GAME_DIR at the game folder to get both that and its Zig; or set MAPPINGS and/or
 # ZIG yourself.
@@ -28,13 +33,43 @@ fi
 
 T="${TMPDIR:-/tmp}"
 KEDIR="$T/modtopia-kit"
-KIT="${MODTOPIA_CORE:-$KEDIR/modtopia}"
+# Pinned on purpose: the test must not change under us. Bump a commit
+# deliberately and re-run; the cache is keyed by it, so a stale copy is ignored.
+MT_CORE="${MT_CORE:-host}"
+case "$MT_CORE" in
+    host)
+        # Recompia 0.23.1 carries the core the game runs, under its third_party
+        # tree: Modtopia 0.8.0, API 0.7.
+        MT_CORE_REPO=Dittobyte/Recompia
+        MT_CORE_REV=9c6438456c24d81db54910780498eb68a32e7637
+        MT_CORE_SUBDIR=runtime/third_party/modtopia
+        ;;
+    latest)
+        MT_CORE_REPO=Dittobyte/modtopia
+        MT_CORE_REV=b4b92c1cfcb37940823c084880ee67a5bdc5abac
+        MT_CORE_SUBDIR=.
+        ;;
+    *)
+        echo "MT_CORE must be host or latest (got '$MT_CORE')" >&2
+        exit 1
+        ;;
+esac
+KIT="${MODTOPIA_CORE:-$KEDIR/$MT_CORE-$MT_CORE_REV}"
 if [ ! -d "$KIT/core/src" ]; then
-    echo "== fetching the Modtopia core =="
-    mkdir -p "$KEDIR/modtopia"
-    curl -fsSL -o "$KEDIR/modtopia.tar.gz" \
-        "https://codeload.github.com/Dittobyte/modtopia/tar.gz/refs/heads/main"
-    tar xzf "$KEDIR/modtopia.tar.gz" -C "$KEDIR/modtopia" --strip-components=1
+    echo "== fetching the Modtopia core ($MT_CORE: $MT_CORE_REV) =="
+    # The core sits at a subfolder in Recompia's tree and at the root of the
+    # Modtopia one, so unpack the archive and copy just that folder out.
+    rm -rf "$KIT" "$KEDIR/$MT_CORE-$MT_CORE_REV.tar.gz" "$KEDIR/$MT_CORE-$MT_CORE_REV.unpack"
+    mkdir -p "$KEDIR/$MT_CORE-$MT_CORE_REV.unpack"
+    curl -fsSL -o "$KEDIR/$MT_CORE-$MT_CORE_REV.tar.gz" \
+        "https://codeload.github.com/$MT_CORE_REPO/tar.gz/$MT_CORE_REV"
+    tar xzf "$KEDIR/$MT_CORE-$MT_CORE_REV.tar.gz" -C "$KEDIR/$MT_CORE-$MT_CORE_REV.unpack"
+    TOP=$(find "$KEDIR/$MT_CORE-$MT_CORE_REV.unpack" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+    SRC="$TOP/$MT_CORE_SUBDIR"
+    [ -d "$SRC/core/src" ] || { echo "the archive has no core at $MT_CORE_SUBDIR" >&2; exit 1; }
+    mkdir -p "$KIT"
+    cp -R "$SRC"/. "$KIT"/
+    rm -rf "$KEDIR/$MT_CORE-$MT_CORE_REV.unpack" "$KEDIR/$MT_CORE-$MT_CORE_REV.tar.gz"
 fi
 
 MAPPINGS="${MAPPINGS:-}"

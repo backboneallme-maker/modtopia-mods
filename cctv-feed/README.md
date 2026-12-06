@@ -196,9 +196,21 @@ save, delete and open, and what the loader said about the mod.
   like a rendered world view the line says `fallback pick` instead and names the
   frame's first camera, so a wrong pick is one log line away from being diagnosed.
 - `mod.toml` parses with the Modtopia core's own manifest parser (its
-  `mt_manifest.c` + `mt_toml.c` + …, fetched once from the Modtopia repository into
-  a temp folder on the first harness run, or taken from `MODTOPIA_CORE` when it is
-  set) — not with a hand-written checker.
+  `mt_manifest.c` + `mt_toml.c` + …, fetched once from the pinned commit into a temp
+  folder, or taken from `MODTOPIA_CORE` when it is set) — not with a hand-written
+  checker. Two cores are pinned in `harness/run.sh`, both by commit, so the test
+  cannot change under you:
+  - `MT_CORE=host` (the default) is **Recompia 0.23.1's bundled core, 0.8.0 / API
+    0.7** — the host the game actually runs, and the one the in-game checks below
+    were made on (`runtime/third_party/modtopia` in the Recompia tree, commit
+    `9c643845`).
+  - `MT_CORE=latest` is the **Modtopia repository, API 0.11**, as it stood on
+    2026-12-06 (commit `b4b92c1c`).
+
+  The harness is compiled against whichever core it was pointed at, so it asserts
+  what that host really has: the drawn readout panel where the table has
+  `draw_text`/`draw_rect`, and the toast fallback where it does not. Both pins pass;
+  bump a commit deliberately and re-run.
 - **In the game** (Recompia 0.23.1, game 2.0.1, Modtopia core 0.8.0 / API 0.7): this
   build loaded (`mods: on cctv_feed 0.1.0`), the hook resolved (`hooks built: 1`), the
   area filter came from the GameMgr name, and the camera dump shows 16 cameras a

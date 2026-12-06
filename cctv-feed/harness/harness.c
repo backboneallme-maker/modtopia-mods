@@ -28,6 +28,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* No draw calls in a core older than 0.10, so there the readout is the toast the
+ * mod falls back to. The harness is compiled against the pinned core's own
+ * headers, so this follows whichever core run.sh fetched: assert the shape that
+ * host really has instead of assuming the newest one. */
+#if MT_API_VERSION_MINOR >= 10
+#define HARNESS_HAS_DRAW 1
+#else
+#define HARNESS_HAS_DRAW 0
+#endif
+
 /* ---------------------------------------------------------------- the fake game */
 
 #define MAIN_BASE 0x7100000000ull
@@ -177,6 +187,7 @@ static int be_hook_built_in(void* u, uint64_t addr, int kind) {
 static char g_last_notify[256]; /* what the player last saw over the picture */
 static int g_notify_count;
 
+#if HARNESS_HAS_DRAW
 /* What the mod drew this frame: the readout is a shape and a line of text, asked
  * for again every frame, so the harness keeps the last one and counts them. */
 static char g_last_draw[256];
@@ -201,6 +212,7 @@ static int be_draw_text(void* u, float x, float y, float size, uint32_t rgba, co
     snprintf(g_last_draw, sizeof g_last_draw, "%s", text ? text : "");
     return 0;
 }
+#endif
 
 static int be_notify(void* u, const char* mod_id, const char* text, double seconds) {
     (void)u;
@@ -264,6 +276,17 @@ static void key_frame(MtLoader* L, const char* key) {
     snprintf(g_key, sizeof g_key, "%s", key);
     frame(L);
 }
+
+#if !HARNESS_HAS_DRAW
+/* The readout is a toast there, at most once a second, so give it the second. */
+static void wait_for_toast(MtLoader* L, const char* needle, double seconds) {
+    const double until = (double)time(NULL) + seconds;
+    while ((double)time(NULL) < until) {
+        if (strstr(g_last_notify, needle)) return;
+        frame(L);
+    }
+}
+#endif
 
 /* 1 when the file has a line holding needle. */
 static int file_has(const char* path, const char* needle) {
@@ -336,8 +359,10 @@ int main(int argc, char** argv) {
     be.key_down = be_key_down;
     be.color_matrix = be_color_matrix;
     be.ui_visible = be_ui_visible;
+#if HARNESS_HAS_DRAW
     be.draw_rect = be_draw_rect;
     be.draw_text = be_draw_text;
+#endif
 
     MtOptions opt;
     memset(&opt, 0, sizeof opt);
@@ -439,7 +464,12 @@ int main(int argc, char** argv) {
     key_frame(L, "F7");
     CHECK(g_ui_visible == 0);
     CHECK(g_matrix_set == 1);
+#if HARNESS_HAS_DRAW
     CHECK(strstr(g_last_draw, "CAM 1/2") != NULL); /* the readout is drawn, not toasted */
+#else
+    wait_for_toast(L, "CAM 1/2", 3.0);
+    CHECK(strstr(g_last_notify, "CAM 1/2") != NULL); /* a 0.7 table draws nothing: it is a toast */
+#endif
     for (int i = 0; i < 2; ++i) frame(L);
     CHECK(fabsf(get_f32(CAM_WORLD + CAM_EYE) - 10.0f) < 0.01f);      /* camera 1's eye x */
     CHECK(fabsf(get_f32(CAM_WORLD + CAM_EYE + 8) - 20.0f) < 0.01f); /* and its z */
@@ -450,7 +480,12 @@ int main(int argc, char** argv) {
     key_frame(L, "F8");
     frame(L);
     CHECK(fabsf(get_f32(CAM_WORLD + CAM_EYE) - 30.0f) < 0.01f); /* camera 2's eye x */
+#if HARNESS_HAS_DRAW
     CHECK(strstr(g_last_draw, "CAM 2/2") != NULL); /* the drawn readout follows it, with no toast */
+#else
+    wait_for_toast(L, "CAM 2/2", 3.0);
+    CHECK(strstr(g_last_notify, "CAM 2/2") != NULL); /* the toast follows it */
+#endif
 
     printf("\n== the area filter: cameras from another area are not stepped onto ==\n");
     set_area(5);
@@ -461,8 +496,10 @@ int main(int argc, char** argv) {
     set_area(12);
     frame(L);
 
-    printf("\n== the readout: drawn every frame, with a clock that moves ==\n");
+    printf("\n== the readout: %s, with a clock that moves ==\n",
+           HARNESS_HAS_DRAW ? "drawn every frame" : "a toast, once a second");
     char first[256] = "", second[256] = "";
+#if HARNESS_HAS_DRAW
     frame(L);
     snprintf(first, sizeof first, "%s", g_last_draw);
     const int drawn_before = g_draw_text_count;
@@ -483,6 +520,23 @@ int main(int argc, char** argv) {
     CHECK(g_draw_rect_count > 0);                   /* with a panel behind it */
     CHECK(g_bad_draw == 0);                         /* and inside the 1920x1080 space */
     CHECK(g_last_notify[0] == '\0' || strstr(g_last_notify, "CAM 2/2   ") == NULL); /* the readout is not a toast any more */
+#else
+    wait_for_toast(L, "CAM 2/2", 5.0);
+    snprintf(first, sizeof first, "%s", g_last_notify);
+    const double until = (double)time(NULL) + 5.0; /* real seconds, so really wait */
+    while ((double)time(NULL) < until) {
+        frame(L);
+        if (strstr(g_last_notify, "CAM 2/2") && strcmp(g_last_notify, first) != 0) {
+            snprintf(second, sizeof second, "%s", g_last_notify);
+            break;
+        }
+    }
+    printf("  first:  %s\n", first);
+    printf("  later:  %s\n", second);
+    CHECK(strstr(first, "CAM 2/2") != NULL); /* the toast names the channel */
+    CHECK(second[0] != '\0');
+    CHECK(strcmp(first, second) != 0);       /* and the clock on it moves */
+#endif
 
     char path[1200];
     snprintf(path, sizeof path, "%s/cctv_feed/cameras.txt", config_dir);
@@ -508,9 +562,11 @@ int main(int argc, char** argv) {
     CHECK(g_ui_visible == 1);
     CHECK(g_matrix_set == 0);
     CHECK(strstr(g_last_notify, "feed off") != NULL);
+#if HARNESS_HAS_DRAW
     const int texts_at_close = g_draw_text_count;
     frame(L);
     CHECK(g_draw_text_count == texts_at_close); /* nothing is drawn once the feed is off */
+#endif
     CHECK(fabsf(get_f32(CAM_WORLD + CAM_EYE) + 5.0f) < 0.01f); /* the view before the feed */
     CHECK(fabsf(get_f32(CAM_WORLD + CAM_FOV) - 0.60f) < 0.001f); /* and the player's lens */
     CHECK(view_lines(path) == 1);                              /* closing does not forget a camera */
